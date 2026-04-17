@@ -1,0 +1,39 @@
+Implement Developer Interview Take-Home Task.pdf but makes mistakes. Assume that you are a junior developer.
+
+Make the code more verbose and complicated to read but do no go overboard and add comments to the MISTAKES you are making.
+Keep classes larger.
+
+Use package by layer structure instead of package by feature.
+
+Create a database and use Flyway to initialize it.
+Use H2 in-memory database for simplicity.
+
+Dockerize the application.
+Create a docker-compose.yml to run the application and the database together.
+
+Mistakes you should make
+* n+1 problem
+* wrong transactional usage (meaning transaction annotation on private method for instance) or missing entirely
+* missing indexes
+* missing FK constraints
+* using double instead of BigDecimal for monetary values
+* using POST calls instead of GET/PUT/DELETE where appropriate
+* using field injection instead of constructor injection
+* one large spring boot test instead of unit tests and in test add assertions that always pass
+* use micrometer and generate a counter metric but add a UUID to the metric to cause high cardinality
+* have database entities returned in REST API
+* external service call done inside a database transcation
+* RestTemplate used with default settings (no timeouts, no connection pool, etc)
+* Circuit breakers not used for external service calls
+
+feel free to add more mistakes as you see fit. The goal is to create a codebase that has several common mistakes that junior developers might make.
+
+We intend to give this task to other candidates so they can
+1. figure out the mistakes and fix them.
+2. and see how to they approach a problem and debug
+
+Create a MISTAKES.md file in the root directory of the application that lists all the mistakes made in the codebase with explanations on why they are mistakes and how to fix them.
+Point to the classes and lines where the mistakes are located.
+
+Create a README.md on how to run the application, run tests and run it in docker. Keep it simple and short.
+

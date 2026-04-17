@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoices</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.02em; }
+    header span { font-size: 0.75rem; color: #8892b0; }
+
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    .toolbar {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"], select {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      background: #fff;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"] { width: 260px; }
+    input[type="text"]:focus, select:focus { border-color: #4f46e5; }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    thead { background: #f8fafc; }
+    th {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    td {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid #f3f4f6;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr { cursor: pointer; transition: background 0.1s; }
+    tbody tr:hover { background: #f0f4ff; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-DRAFT          { background: #f3f4f6; color: #6b7280; }
+    .badge-SENT           { background: #eff6ff; color: #2563eb; }
+    .badge-PARTIALLY_PAID { background: #fff7ed; color: #c2410c; }
+    .badge-PAID           { background: #f0fdf4; color: #16a34a; }
+    .badge-OVERDUE        { background: #fef2f2; color: #dc2626; }
+    .badge-CANCELLED      { background: #f9fafb; color: #9ca3af; }
+
+    .amount { font-variant-numeric: tabular-nums; font-weight: 500; }
+    .muted  { color: #9ca3af; font-size: 0.8rem; }
+
+    #message {
+      text-align: center;
+      padding: 3rem;
+      color: #9ca3af;
+      font-size: 0.9rem;
+    }
+
+    .count {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Invoice Management</h1>
+  <span>Payment XP · Rust Demo</span>
+</header>
+
+<main>
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Search by customer name…" />
+    <select id="statusFilter">
+      <option value="">All statuses</option>
+      <option value="DRAFT">Draft</option>
+      <option value="SENT">Sent</option>
+      <option value="PARTIALLY_PAID">Partially Paid</option>
+      <option value="PAID">Paid</option>
+      <option value="OVERDUE">Overdue</option>
+      <option value="CANCELLED">Cancelled</option>
+    </select>
+  </div>
+
+  <p class="count" id="count"></p>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Customer</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Paid</th>
+          <th>Due date</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="7" id="message">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+  const API = '/api/invoices';
+  let allInvoices = [];
+
+  async function load() {
+    try {
+      const res = await fetch(API);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      allInvoices = await res.json();
+      render(allInvoices);
+    } catch (e) {
+      document.getElementById('message').textContent = `Error loading invoices: ${e.message}`;
+    }
+  }
+
+  function fmt(amount) {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    return iso.slice(0, 10);
+  }
+
+  function badge(status) {
+    return `<span class="badge badge-${status}">${status.replace('_', ' ')}</span>`;
+  }
+
+  function render(invoices) {
+    const tbody = document.getElementById('tbody');
+    const count = document.getElementById('count');
+    count.textContent = `${invoices.length} invoice${invoices.length !== 1 ? 's' : ''}`;
+
+    if (invoices.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" id="message">No invoices found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = invoices.map(inv => `
+      <tr onclick="location.href='invoice.html?id=${inv.id}'">
+        <td><strong>${inv.invoice_number}</strong></td>
+        <td>
+          ${inv.customer_name}<br>
+          <span class="muted">${inv.customer_email}</span>
+        </td>
+        <td>${badge(inv.status)}</td>
+        <td class="amount">${fmt(inv.total_amount)}</td>
+        <td class="amount">${fmt(inv.paid_amount)}</td>
+        <td>${fmtDate(inv.due_date)}</td>
+        <td class="muted">${fmtDate(inv.created_at)}</td>
+      </tr>
+    `).join('');
+  }
+
+  function applyFilters() {
+    const search = document.getElementById('search').value.toLowerCase().trim();
+    const status = document.getElementById('statusFilter').value;
+    const filtered = allInvoices.filter(inv => {
+      const matchesSearch = !search
+        || inv.customer_name.toLowerCase().includes(search)
+        || inv.customer_email.toLowerCase().includes(search)
+        || inv.invoice_number.toLowerCase().includes(search);
+      const matchesStatus = !status || inv.status === status;
+      return matchesSearch && matchesStatus;
+    });
+    render(filtered);
+  }
+
+  document.getElementById('search').addEventListener('input', applyFilters);
+  document.getElementById('statusFilter').addEventListener('change', applyFilters);
+
+  load();
+</script>
+</body>
+</html>

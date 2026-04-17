@@ -1,0 +1,64 @@
+Implement a Rust invoice management REST API. Assume you are a junior Rust developer.
+
+Make the code more verbose and complicated to read but do not go overboard. Add comments to the MISTAKES you are making.
+Keep modules larger and less idiomatic.
+
+Use a flat module structure (models, db, services, handlers, clients) instead of a domain-driven layout.
+
+Create a SQLite database using SQLx with migrations to initialize it.
+Use an in-memory SQLite database for simplicity (like H2 in Java).
+
+Dockerize the application.
+Create a docker-compose.yml to run the application.
+
+Tech stack:
+- Runtime: Tokio 1.x (async)
+- Web framework: Axum 0.7
+- Database: SQLx 0.8 + SQLite
+- HTTP client: reqwest 0.12
+- Serialization: serde + serde_json
+- Error handling: thiserror
+- Metrics: metrics + metrics-exporter-prometheus
+- Logging: tracing + tracing-subscriber (initialize it but use println! instead)
+
+REST API to implement:
+- POST   /api/invoices               - Create invoice
+- GET    /api/invoices               - List all invoices
+- GET    /api/invoices/:id           - Get invoice by ID
+- GET    /api/invoices/number/:num   - Get by invoice number
+- GET    /api/invoices/search        - Search by customerName query param
+- GET    /api/invoices/status/:status - Filter by status
+- PUT    /api/invoices/:id           - Update invoice
+- DELETE /api/invoices/:id           - Delete invoice
+- POST   /api/invoices/:id/line-items           - Add line item
+- PUT    /api/invoices/:id/line-items/:item_id  - Update line item
+- DELETE /api/invoices/:id/line-items/:item_id  - Delete line item
+- POST   /api/invoices/:id/pay       - Pay invoice
+- POST   /api/invoices/:id/refund    - Refund invoice
+- GET    /metrics                    - Prometheus metrics
+
+Mistakes you should make:
+* Use f64 for all monetary values (unit_price, total_amount, paid_amount, payment amount) instead of rust_decimal::Decimal or integer cents
+* Use .unwrap() everywhere in the db layer and startup instead of the ? operator or proper error propagation
+* N+1 query problem in list_invoices: fetch all invoices then loop calling find_line_items and find_payments per invoice
+* Missing SQLx transaction for create_invoice (insert invoice then line items without pool.begin())
+* tokio::spawn fire-and-forget in create_invoice and pay_invoice (drop the JoinHandle — errors silently lost)
+* Excessive .clone() and owned String parameters where &str would suffice
+* High-cardinality metric labels: use Uuid::new_v4().to_string() as the label value for every counter
+* No timeout on reqwest::Client (use Client::new() instead of ClientBuilder with timeout)
+* Use println! for all logging instead of tracing::info! / tracing::error!
+* Use std::thread::sleep in an async handler (blocks the Tokio worker thread)
+* Swallow errors with let _ = critical_operation() in delete and refund
+* Return raw internal error messages to HTTP clients (information leakage in error responses)
+* No input validation: accept empty strings, negative amounts, zero quantities
+* Missing FOREIGN KEY constraints and indexes in SQL migration
+* One monolith integration test file with meaningless assertions (assert!(true), assert_eq!(1,1), assert!(x || true))
+
+Feel free to add more Rust-specific mistakes. The goal is a codebase with several common mistakes that junior Rust developers might make.
+
+We intend to give this task to candidates so they can:
+1. Figure out the mistakes and fix them.
+2. See how they approach a problem and debug Rust async code.
+
+Create a MISTAKES.md file listing all mistakes with explanations, file locations, and how to fix them.
+Create a README.md on how to run the application, run tests, and run it in Docker.

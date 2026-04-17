@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=sqlite:///app/data/invoices.db
+      - SERVER_PORT=8080
+      - PAYPAL_BASE_URL=https://api-m.sandbox.paypal.com
+      - PAYPAL_CLIENT_ID=dummy-client-id
+      - PAYPAL_CLIENT_SECRET=dummy-secret
+    volumes:
+      - invoice_data:/app/data
+
+volumes:
+  invoice_data:

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice Detail</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .back {
+      color: #8892b0;
+      text-decoration: none;
+      font-size: 0.875rem;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: color 0.15s;
+    }
+    .back:hover { color: #fff; }
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; display: grid; gap: 1.25rem; }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      padding: 1.5rem;
+    }
+    .card h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6b7280;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    /* Invoice header card */
+    .invoice-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem 2rem;
+    }
+    .field label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9ca3af;
+      font-weight: 600;
+      margin-bottom: 0.2rem;
+    }
+    .field .value {
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+    .field .value.large {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .badge-DRAFT          { background: #f3f4f6; color: #6b7280; }
+    .badge-SENT           { background: #eff6ff; color: #2563eb; }
+    .badge-PARTIALLY_PAID { background: #fff7ed; color: #c2410c; }
+    .badge-PAID           { background: #f0fdf4; color: #16a34a; }
+    .badge-OVERDUE        { background: #fef2f2; color: #dc2626; }
+    .badge-CANCELLED      { background: #f9fafb; color: #9ca3af; }
+
+    /* Progress bar */
+    .progress-wrap { margin-top: 1.25rem; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #6b7280;
+      margin-bottom: 0.35rem;
+    }
+    .progress-bar {
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #4f46e5;
+      border-radius: 9999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9ca3af;
+      font-weight: 600;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    td {
+      padding: 0.8rem 0.75rem;
+      border-bottom: 1px solid #f9fafb;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    .amount { font-variant-numeric: tabular-nums; }
+    .text-right { text-align: right; }
+    .muted { color: #9ca3af; }
+
+    .total-row td { font-weight: 700; border-top: 2px solid #e5e7eb; }
+
+    /* Payment type pill */
+    .pill-PAYMENT { color: #16a34a; }
+    .pill-REFUND  { color: #dc2626; }
+
+    .empty { color: #9ca3af; font-size: 0.85rem; padding: 1.5rem 0.75rem; }
+
+    #error {
+      text-align: center;
+      padding: 4rem;
+      color: #dc2626;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="index.html">&#8592; All invoices</a>
+  <h1 id="header-title">Loading…</h1>
+</header>
+
+<main id="main">
+  <p id="error" style="display:none"></p>
+</main>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+
+  if (!id) {
+    location.href = 'index.html';
+  }
+
+  function fmt(amount) {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    return iso.slice(0, 10);
+  }
+
+  function fmtDateTime(iso) {
+    if (!iso) return '—';
+    return iso.replace('T', ' ').slice(0, 16);
+  }
+
+  function badge(status) {
+    return `<span class="badge badge-${status}">${status.replace(/_/g, ' ')}</span>`;
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`/api/invoices/${id}`);
+      if (res.status === 404) throw new Error('Invoice not found.');
+      if (!res.ok) throw new Error(`Server error (HTTP ${res.status})`);
+      const inv = await res.json();
+      render(inv);
+    } catch (e) {
+      document.getElementById('header-title').textContent = 'Error';
+      const err = document.getElementById('error');
+      err.style.display = 'block';
+      err.textContent = e.message;
+    }
+  }
+
+  function render(inv) {
+    document.title = `Invoice ${inv.invoice_number}`;
+    document.getElementById('header-title').textContent = `Invoice ${inv.invoice_number}`;
+
+    const pct = inv.total_amount > 0
+      ? Math.min(100, (inv.paid_amount / inv.total_amount) * 100).toFixed(1)
+      : 0;
+
+    const main = document.getElementById('main');
+    main.innerHTML = `
+
+      <!-- ── Overview ── -->
+      <div class="card">
+        <h2>Overview</h2>
+        <div class="invoice-header">
+          <div class="field">
+            <label>Invoice number</label>
+            <div class="value">${inv.invoice_number}</div>
+          </div>
+          <div class="field">
+            <label>Status</label>
+            <div class="value">${badge(inv.status)}</div>
+          </div>
+          <div class="field">
+            <label>Customer</label>
+            <div class="value">${inv.customer_name}</div>
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <div class="value">${inv.customer_email}</div>
+          </div>
+          <div class="field">
+            <label>Total amount</label>
+            <div class="value large">${fmt(inv.total_amount)}</div>
+          </div>
+          <div class="field">
+            <label>Paid amount</label>
+            <div class="value large">${fmt(inv.paid_amount)}</div>
+          </div>
+          <div class="field">
+            <label>Due date</label>
+            <div class="value">${fmtDate(inv.due_date)}</div>
+          </div>
+          <div class="field">
+            <label>Created</label>
+            <div class="value">${fmtDateTime(inv.created_at)}</div>
+          </div>
+          ${inv.notes ? `
+          <div class="field" style="grid-column: 1 / -1">
+            <label>Notes</label>
+            <div class="value">${inv.notes}</div>
+          </div>` : ''}
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span>Payment progress</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: ${pct}%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Line items ── -->
+      <div class="card">
+        <h2>Line items (${inv.line_items.length})</h2>
+        ${inv.line_items.length === 0
+          ? '<p class="empty">No line items.</p>'
+          : `<table>
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th class="text-right">Qty</th>
+                  <th class="text-right">Unit price</th>
+                  <th class="text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${inv.line_items.map(item => `
+                  <tr>
+                    <td>${item.description}</td>
+                    <td class="text-right amount">${item.quantity}</td>
+                    <td class="text-right amount">${fmt(item.unit_price)}</td>
+                    <td class="text-right amount">${fmt(item.total_price)}</td>
+                  </tr>
+                `).join('')}
+                <tr class="total-row">
+                  <td colspan="3" class="text-right">Total</td>
+                  <td class="text-right amount">${fmt(inv.total_amount)}</td>
+                </tr>
+              </tbody>
+            </table>`
+        }
+      </div>
+
+      <!-- ── Payments ── -->
+      <div class="card">
+        <h2>Payments & refunds (${inv.payments.length})</h2>
+        ${inv.payments.length === 0
+          ? '<p class="empty">No payments recorded.</p>'
+          : `<table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Reference</th>
+                  <th class="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${inv.payments.map(p => `
+                  <tr>
+                    <td class="muted">${fmtDateTime(p.created_at)}</td>
+                    <td><span class="pill-${p.payment_type}">${p.payment_type}</span></td>
+                    <td>${p.reference ?? '<span class="muted">—</span>'}</td>
+                    <td class="text-right amount pill-${p.payment_type}">${fmt(p.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>`
+        }
+      </div>
+    `;
+  }
+
+  load();
+</script>
+</body>
+</html>
